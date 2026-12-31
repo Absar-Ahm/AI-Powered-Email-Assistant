@@ -3,5 +3,3 @@ speechrecognition
 pyttsx3
 textblob
 pyaudio
-together
-python-dotenv

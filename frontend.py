@@ -1,10 +1,16 @@
+#frontend.py
 import streamlit as st
 import speech_recognition as sr
 import pyttsx3
 import time
 from textblob import TextBlob
+import json
+
 from prompts import build_prompt
 from email_generator import generate_email
+from intelligence.email_classifier import EmailClassifier
+
+email_classifier = EmailClassifier()
 
 # === Text-to-Speech ===
 def speak_text(text):
@@ -48,8 +54,15 @@ def suggest_tone(email_text):
 st.set_page_config(page_title="Smart Email Writer", layout="centered")
 st.title("📧 AI-Powered Email Assistant")
 
-mode = st.radio("Choose Mode:", ["Compose New Email", "Generate Reply", "🎙️ Voice Assistant"])
-
+mode = st.radio(
+    "Choose Mode:",
+    [
+        "Compose New Email",
+        "Generate Reply",
+        "🎙️ Voice Assistant",
+        "🧠 Email Intelligence"
+    ]
+)
 # === Mode 1: Compose ===
 if mode == "Compose New Email":
     with st.form("compose_form"):
@@ -137,3 +150,81 @@ elif mode == "🎙️ Voice Assistant":
                 st.download_button("📥 Download Email", data=email, file_name="generated_voice_email.txt")
         else:
             st.warning("Some inputs were empty or unclear. Please try again.")
+
+
+# === Mode 4: Email Intelligence ===
+elif mode == "🧠 Email Intelligence":
+
+    st.markdown("### 🧠 Analyze Your Email")
+    st.write(
+        "Understand incoming emails with AI-powered "
+        "classification and action suggestions."
+    )
+
+    with st.form("intelligence_form"):
+        subject = st.text_input("Email Subject")
+        email_body = st.text_area(
+            "Paste Email Content",
+            height=250
+        )
+
+        submitted = st.form_submit_button("Analyze Email")
+
+    if submitted:
+        if not subject.strip() and not email_body.strip():
+            st.warning("Please provide an email subject or body.")
+
+        else:
+            with st.spinner("Analyzing your email..."):
+
+                result = email_classifier.classify_email(
+                    subject,
+                    email_body
+                )
+
+            if "error" in result:
+                st.error(result["error"])
+
+            else:
+                st.success("Email analysis completed!")
+
+                st.markdown("### Classification")
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    st.metric(
+                        "Category",
+                        result["category"]
+                    )
+
+                with col2:
+                    st.metric(
+                        "Priority",
+                        result["priority"]
+                    )
+
+                st.markdown("### Response Requirement")
+
+                if result["requires_reply"]:
+                    st.warning("A reply is recommended.")
+                else:
+                    st.info("No direct reply is required.")
+
+                st.markdown("### Important Dates")
+
+                if result["important_dates"]:
+                    for date in result["important_dates"]:
+                        st.write(f"📅 {date}")
+                else:
+                    st.write("No important dates identified.")
+
+                st.markdown("### Suggested Action")
+                st.info(result["suggested_action"])
+
+                st.download_button(
+                    "📥 Download Analysis",
+                    data=json.dumps(result, indent=4),
+                    file_name="email_analysis.json",
+                    mime="application/json"
+                )

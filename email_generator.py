@@ -1,23 +1,53 @@
-import os
-from dotenv import load_dotenv
-import together
+#email_generator.py
+import requests
 
-load_dotenv()
-TOGETHER_API_KEY = os.getenv("TOGETHER_API_KEY")
+OLLAMA_URL = "http://localhost:11434/api/generate"
+MODEL_NAME = "gemma3:4b"
 
-together.api_key = TOGETHER_API_KEY
-
+#Generate email content using a locally running Ollama model.
 def generate_email(prompt):
     try:
-        response = together.Complete.create(
-            model="mistralai/Mixtral-8x7B-Instruct-v0.1",
-            prompt=f"You are a professional email assistant. {prompt}",
-            max_tokens=500,
-            temperature=0.7,
-        )   
+        response = requests.post(
+            OLLAMA_URL,
+            json={
+                "model": MODEL_NAME,
+                "prompt": (
+                    "You are MailPilot AI, a professional email assistant. "
+                    "Generate clear, natural, contextually appropriate emails. "
+                    "Do not invent facts or commitments. "
+                    "Return only the email content.\n\n"
+                    f"{prompt}"
+                ),
+                "stream": False,
+                "options": {
+                    "temperature": 0.4,
+                    "num_predict": 500
+                }
+            },
+            timeout=180
+        )
 
-        return response['choices'][0]['text'].strip()
+        response.raise_for_status()
+
+        result = response.json()
+        email = result.get("response", "").strip()
+
+        if not email:
+            return "Error: The model returned an empty response."
+
+        return email
+
+    except requests.exceptions.ConnectionError:
+        return (
+            "Error: Cannot connect to Ollama. "
+            "Please ensure Ollama is running."
+        )
+
+    except requests.exceptions.Timeout:
+        return "Error: Email generation timed out. Please try again."
+
+    except requests.exceptions.RequestException as e:
+        return f"Error communicating with Ollama: {e}"
+
     except Exception as e:
-        return f"Error: {e}"
-
-
+        return f"Unexpected error: {e}"
